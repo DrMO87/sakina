@@ -7,7 +7,7 @@
 ## فيها إيه
 
 - رسالة ترحيب باسم عيلتك، الساعة، اليوم، التاريخ الميلادي والهجري
-- مواقيت الصلاة والعدّ التنازلي للصلاة الجاية (عرض فقط، **مفيش صوت أذان**)
+- مواقيت الصلاة والعدّ التنازلي للصلاة الجاية ، وتكبير "الله أكبر" عند دخول وقت الصلاة (مش الأذان كامل)
 - الطقس، آية قرآنية، خلفية متحركة، 4 تصميمات للشاشة
 - ترتيب الأيقونات: اضغط OK ضغطة طويلة على الأيقونة وحرّكها بالأسهم
 - مساعد ذكي بالاسم اللي تختاره (محتاج مفتاح Groq)
@@ -59,3 +59,4 @@ powershell -ExecutionPolicy Bypass -File .\uninstall.ps1 -TvHost 192.168.1.50
 
 مبني على [cleanyourtv](https://github.com/Gathin23/cleanyourtv) لـ Gathin، برخصة MIT (شوف [LICENSE](LICENSE)).
 خطوط Aref Ruqaa و Outfit برخصة SIL OFL، والأيقونات الموسمية من Fluent Emoji (MIT).
+صوت التكبير مقصوص ومحسّن من [Beautiful adhan](https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg) لـ Adam-synagda على Wikimedia Commons، برخصة CC0.

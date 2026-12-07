@@ -50,6 +50,7 @@ final class PrayerTimes {
     }
 
     static void attach(FrameLayout root) {
+        if (inst != null) inst.ui.removeCallbacks(inst.tick);
         inst = new PrayerTimes(root);
     }
 
@@ -133,6 +134,7 @@ final class PrayerTimes {
         @Override public void run() {
             refreshIfNeeded();
             render();
+            if (have) Takbir.check(ctx.getApplicationContext(), minutes);
             ui.postDelayed(this, 20000);
         }
     };
