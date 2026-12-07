@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_pill" translatable="false">&#x648;&#x646;&#x64A;&#x633;</string>
+    <string name="layout_pill" translatable="false">&#x627;&#x644;&#x62A;&#x635;&#x645;&#x64A;&#x645;</string>
+</resources>
