@@ -34,7 +34,7 @@
 
 ## المطلوب
 
-- كمبيوتر Windows عليه [Python 3](https://www.python.org/downloads/)
+- كمبيوتر Windows 64-bit (ملف `sakina-tv.zip` فيه كل اللي محتاجه؛ لو نزّلت الكود نفسه محتاج [Python 3](https://www.python.org/downloads/))
 - التلفزيون والكمبيوتر على نفس الشبكة
 - Android 8 أو أحدث على التلفزيون
 
