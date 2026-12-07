@@ -9,6 +9,12 @@ $backup = Join-Path $root 'backup'
 $appId = 'com.gathin.tvhome'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
+# Show any failure in a window as well as in the console: the black window alone is easy to miss.
+trap {
+    [void][Windows.Forms.MessageBox]::Show("التسطيب وقف:`n`n$($_.Exception.Message)", 'سكينة TV')
+    break
+}
+
 function Invoke-Tv([string]$Command) {
     $ErrorActionPreference = 'Continue'
     $out = & $py -I $tv $Command
@@ -19,50 +25,98 @@ function Invoke-Tv([string]$Command) {
 function ConvertTo-B64([string]$Text) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Text)) }
 
 function New-SetupForm {
+    $gold = [Drawing.Color]::FromArgb(243, 227, 176)
+    $back = [Drawing.Color]::FromArgb(16, 16, 24)
+    $card = [Drawing.Color]::FromArgb(34, 34, 48)
+    $muted = [Drawing.Color]::FromArgb(170, 170, 185)
+
     $f = New-Object Windows.Forms.Form
-    $f.Text = 'Sakina TV'
-    $f.ClientSize = New-Object Drawing.Size(520, 400)
+    $f.Text = 'سكينة TV'
+    $screen = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Height
+    $f.ClientSize = New-Object Drawing.Size(660, [Math]::Min(790, $screen - 60))
     $f.StartPosition = 'CenterScreen'
+    $f.AutoScroll = $true
     $f.RightToLeft = 'Yes'
     $f.RightToLeftLayout = $true
+    $f.BackColor = $back
+    $f.ForeColor = [Drawing.Color]::White
     $f.Font = New-Object Drawing.Font('Segoe UI', 11)
-    $fields = [ordered]@{
-        ip        = 'عنوان IP للتلفزيون'
-        family    = 'اسم العيلة'
-        assistant = 'اسم المساعد'
-        city      = 'المدينة'
-        method    = 'طريقة حساب الصلاة'
-        key       = 'مفتاح Groq (اختياري)'
-    }
-    $boxes = @{}
-    $y = 20
-    foreach ($name in $fields.Keys) {
+
+    function Add-Text($text, $y, $h, $color, $size, $style) {
         $l = New-Object Windows.Forms.Label
-        $l.Text = $fields[$name]
-        $l.SetBounds(20, $y + 3, 180, 28)
+        $l.Text = $text
+        $l.ForeColor = $color
+        $l.Font = New-Object Drawing.Font('Segoe UI', [single]$size, [Drawing.FontStyle]$style)
+        $l.SetBounds(30, $y, 590, $h)
+        $f.Controls.Add($l)
+        return $l
+    }
+
+    [void](Add-Text 'سكينة TV' 12 46 $gold 22 'Bold')
+    [void](Add-Text "قبل ما تبدأ، على التلفزيون:`n١. الإعدادات ← تفضيلات الجهاز ← حول ← اضغط على Build ٧ مرات.`n٢. ارجع وافتح خيارات المطوّر (Developer options) وشغّل USB debugging أو Network debugging.`n٣. خلّي التلفزيون والكمبيوتر على نفس الواي فاي." 60 100 ([Drawing.Color]::White) 10 'Regular')
+
+    $fields = @(
+        @('ip', 'عنوان IP للتلفزيون', 'على التلفزيون: الإعدادات ← الشبكة والإنترنت ← اضغط على الشبكة المتصلة. مثال: 192.168.1.50'),
+        @('family', 'اسم العيلة', 'هيظهر في الترحيب: "أهلا آل ..."'),
+        @('assistant', 'اسم المساعد', 'الاسم اللي المساعد الذكي هيرد بيه'),
+        @('city', 'المدينة', 'عشان مواقيت الصلاة والطقس'),
+        @('method', 'طريقة حساب الصلاة', 'في مصر سيبها: الهيئة المصرية للمساحة'),
+        @('key', 'مفتاح Groq (اختياري)', 'للمساعد الذكي بس. اعمل حساب مجاني، دوس Create API Key، وانسخه هنا.')
+    )
+    $boxes = @{}
+    $y = 170
+    foreach ($field in $fields) {
+        $name = $field[0]
+        [void](Add-Text $field[1] $y 24 $gold 11 'Bold')
         if ($name -eq 'method') {
             $b = New-Object Windows.Forms.ComboBox
             $b.DropDownStyle = 'DropDownList'
+            $b.FlatStyle = 'Flat'
             [void]$b.Items.AddRange(@('الهيئة المصرية للمساحة', 'أم القرى (مكة)', 'رابطة العالم الإسلامي', 'أمريكا الشمالية ISNA', 'كراتشي', 'الخليج', 'الكويت', 'قطر'))
             $b.SelectedIndex = 0
         } else {
             $b = New-Object Windows.Forms.TextBox
+            $b.BorderStyle = 'FixedSingle'
         }
-        $b.SetBounds(210, $y, 290, 30)
-        $f.Controls.Add($l)
+        $b.BackColor = $card
+        $b.ForeColor = [Drawing.Color]::White
+        $b.SetBounds(30, $y + 26, 590, 28)
         $f.Controls.Add($b)
         $boxes[$name] = $b
-        $y += 48
+        [void](Add-Text $field[2] ($y + 56) 20 $muted 9 'Regular')
+        $y += 84
     }
     $boxes.assistant.Text = 'ونيس'
     $boxes.city.Text = 'القاهرة'
     $boxes.key.UseSystemPasswordChar = $true
+
+    $link = New-Object Windows.Forms.LinkLabel
+    $link.Text = 'افتح صفحة المفتاح: console.groq.com/keys'
+    $link.LinkColor = $gold
+    $link.Font = New-Object Drawing.Font('Segoe UI', 10)
+    $link.SetBounds(30, $y - 6, 590, 24)
+    $link.Add_LinkClicked({ Start-Process 'https://console.groq.com/keys' })
+    $f.Controls.Add($link)
+
     $ok = New-Object Windows.Forms.Button
     $ok.Text = 'ابدأ التسطيب'
-    $ok.SetBounds(160, $y + 20, 200, 44)
-    $ok.DialogResult = 'OK'
+    $ok.FlatStyle = 'Flat'
+    $ok.BackColor = $gold
+    $ok.ForeColor = $back
+    $ok.Font = New-Object Drawing.Font('Segoe UI', [single]13, [Drawing.FontStyle]::Bold)
+    $ok.SetBounds(210, $y + 26, 240, 46)
+    $ipBox = $boxes.ip
+    $ok.Add_Click({
+        if ($ipBox.Text.Trim() -notmatch '^[0-9]{1,3}(\.[0-9]{1,3}){3}(:[0-9]+)?$') {
+            [void][Windows.Forms.MessageBox]::Show('اكتب عنوان IP بالأرقام، مثال: 192.168.1.50', 'سكينة TV')
+            $ipBox.Focus()
+        } else {
+            $ok.FindForm().DialogResult = 'OK'
+        }
+    }.GetNewClosure())
     $f.AcceptButton = $ok
     $f.Controls.Add($ok)
+    [void](Add-Text 'بعد الضغط: لو التلفزيون سأل Allow debugging علّم على Always allow ووافق. التسطيب بياخد كام دقيقة.' ($y + 80) 24 $muted 9 'Regular')
     return @{ Form = $f; Boxes = $boxes }
 }
 
@@ -78,7 +132,7 @@ if ($SelfTest) {
 # 1. Python environment for the ADB client
 if (-not (Test-Path -LiteralPath $py)) {
     $python = Get-Command py, python -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $python) { throw 'Install Python 3 from https://www.python.org/downloads/ and run setup again.' }
+    if (-not $python) { Start-Process 'https://www.python.org/downloads/'; throw 'محتاج تسطّب Python الأول (فتحتلك الصفحة). علّم على Add Python to PATH، وبعدين شغّل setup تاني.' }
     & $python.Source -m venv (Join-Path $root 'tools\venv')
     & $py -m pip install -q -r (Join-Path $root 'tools\requirements.txt')
     if ($LASTEXITCODE -ne 0) { throw 'Could not install the Python packages.' }
@@ -172,3 +226,4 @@ if ($apps) {
 }
 
 Write-Host 'Done. Press Home on the remote.'
+[void][Windows.Forms.MessageBox]::Show('تم التسطيب. دوس زرار Home في الريموت.', 'سكينة TV')
