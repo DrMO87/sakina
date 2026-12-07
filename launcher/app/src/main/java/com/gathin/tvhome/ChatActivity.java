@@ -79,6 +79,8 @@ public class ChatActivity extends Activity {
         String name = Profile.assistant(this);
         return "You are " + name + ", the family's assistant on a living-room TV; if asked your name, say you are " + name + ". "
                 + "You can control the TV with the provided tools. Keep answers short and easy to read aloud. "
+                + "When asked whether a film or series suits children or family viewing, give its usual age rating and the content a Muslim family may care about, and say so when you are not sure; never invent details about a title you do not know. "
+                + "To play something on YouTube use search_youtube. "
                 + "Reply in the language the user writes in; for Arabic, use clear, simple Modern Standard Arabic. "
             + "When asked to open an app, call open_app with the exact name from the installed list; if the user also wants to go into sections of that app, call ui_steps with the visible menu names in order (English names as shown in the app). Then confirm "
             + "in one short sentence. Never claim you did something unless a tool result says it worked.";
@@ -837,7 +839,15 @@ public class ChatActivity extends Activity {
                 new JSONObject().put("steps", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string"))),
                 new JSONArray().put("steps")));
         t.put(tool("go_home", "Go to the TV home screen.", new JSONObject(), new JSONArray()));
-        t.put(tool("open_settings", "Open the TV system settings.", new JSONObject(), new JSONArray()));
+        t.put(tool("open_settings", "Open the TV system settings, optionally on one section.",
+                new JSONObject().put("section", new JSONObject().put("type", "string").put("enum", new JSONArray()
+                        .put("main").put("wifi").put("bluetooth").put("display").put("sound").put("apps")
+                        .put("date").put("language").put("accessibility").put("about"))),
+                new JSONArray()));
+        t.put(tool("search_youtube", "Open YouTube on the search results for a topic. The user then picks a video.",
+                new JSONObject().put("query", new JSONObject().put("type", "string")), new JSONArray().put("query")));
+        t.put(tool("open_website", "Open a web address in the TV's browser, if one is installed.",
+                new JSONObject().put("url", new JSONObject().put("type", "string")), new JSONArray().put("url")));
         t.put(tool("change_volume", "Change the TV volume.",
                 new JSONObject()
                         .put("action", new JSONObject().put("type", "string")
@@ -939,12 +949,30 @@ public class ChatActivity extends Activity {
                                 .addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
                     }
                     return "OK, going to the home screen.";
-                case "open_settings":
-                    synchronized (pending) {
-                        pending.add(() -> startActivity(new Intent(Settings.ACTION_SETTINGS)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-                    }
+                case "open_settings": {
+                    final String action = settingsAction(args.optString("section"));
+                    synchronized (pending) { pending.add(() -> view(new Intent(action), new Intent(Settings.ACTION_SETTINGS))); }
                     return "OK, opening the settings.";
+                }
+                case "search_youtube": {
+                    String q = args.optString("query").trim();
+                    if (q.isEmpty()) return "No search words given.";
+                    final Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                            "https://www.youtube.com/results?search_query=" + android.net.Uri.encode(q)));
+                    synchronized (pending) {
+                        pending.add(() -> view(new Intent(i).setPackage("com.google.android.youtube.tv"), i));
+                    }
+                    return "OK, opening the YouTube results.";
+                }
+                case "open_website": {
+                    String url = args.optString("url").trim();
+                    if (!url.contains("://")) url = "https://" + url;
+                    if (!url.startsWith("https://") && !url.startsWith("http://")) return "Only web addresses can be opened.";
+                    final Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                            .addCategory(Intent.CATEGORY_BROWSABLE);
+                    synchronized (pending) { pending.add(() -> view(i, null)); }
+                    return "Trying to open it; it needs a browser installed on the TV.";
+                }
                 case "change_volume": {
                     final String action = args.optString("action");
                     final int level = args.optInt("level", -1);
@@ -956,6 +984,31 @@ public class ChatActivity extends Activity {
             }
         } catch (Exception e) {
             return "Tool failed: " + e.getMessage();
+        }
+    }
+
+    private static String settingsAction(String section) {
+        switch (section) {
+            case "wifi": return Settings.ACTION_WIFI_SETTINGS;
+            case "bluetooth": return Settings.ACTION_BLUETOOTH_SETTINGS;
+            case "display": return Settings.ACTION_DISPLAY_SETTINGS;
+            case "sound": return Settings.ACTION_SOUND_SETTINGS;
+            case "apps": return Settings.ACTION_APPLICATION_SETTINGS;
+            case "date": return Settings.ACTION_DATE_SETTINGS;
+            case "language": return Settings.ACTION_LOCALE_SETTINGS;
+            case "accessibility": return Settings.ACTION_ACCESSIBILITY_SETTINGS;
+            case "about": return Settings.ACTION_DEVICE_INFO_SETTINGS;
+            default: return Settings.ACTION_SETTINGS;
+        }
+    }
+
+    /** Starts the first intent, or the fallback when the TV has nothing for it. */
+    private void view(Intent first, Intent fallback) {
+        try {
+            startActivity(first.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) {
+            if (fallback != null) view(fallback, null);
+            else setStatus("\u0644\u0627 \u064A\u0648\u062C\u062F \u0639\u0644\u0649 \u0627\u0644\u062A\u0644\u0641\u0632\u064A\u0648\u0646 \u062A\u0637\u0628\u064A\u0642 \u064A\u0641\u062A\u062D \u0647\u0630\u0627");
         }
     }
 
