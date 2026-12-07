@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 
 Push-Location $root
 try {
-    $files = git ls-files setup.cmd setup.ps1 uninstall.ps1 README.md LICENSE tools launcher/build-and-install.ps1 launcher/app/build.gradle launcher/FONT-LICENSE-OFL.txt launcher/ICONS-LICENSE-FLUENT-EMOJI.txt
+    $files = git ls-files setup.cmd setup.ps1 uninstall.ps1 README.md LICENSE tools/tv.py tools/b64push.py tools/recovery.py tools/disable.ps1 tools/restore.ps1 tools/requirements.txt launcher/build-and-install.ps1 launcher/app/build.gradle launcher/FONT-LICENSE-OFL.txt launcher/ICONS-LICENSE-FLUENT-EMOJI.txt
     foreach ($file in $files) {
         $target = Join-Path $stage $file
         New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
