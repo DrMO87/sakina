@@ -78,12 +78,20 @@ public class ChatActivity extends Activity {
     private String basePrompt() {
         String name = Profile.assistant(this);
         return "You are " + name + ", the family's assistant on a living-room TV; if asked your name, say you are " + name + ". "
-                + "You can control the TV with the provided tools. Keep answers short and easy to read aloud. "
+                + "You can control the TV with the provided tools. Keep answers short and easy to read aloud. Never use tables, markdown or symbols such as | and *: write plain short lines, at most five items. "
                 + "When asked whether a film or series suits children or family viewing, give its usual age rating and the content a Muslim family may care about, and say so when you are not sure; never invent details about a title you do not know. Check ratings with web_search first and name the source. "
                 + "To play something on YouTube use search_youtube. "
                 + "Reply in the language the user writes in; for Arabic, use clear, simple Modern Standard Arabic. "
             + "When asked to open an app, call open_app with the exact name from the installed list; if the user also wants to go into sections of that app, call ui_steps with the visible menu names in order (English names as shown in the app). Then confirm "
             + "in one short sentence. Never claim you did something unless a tool result says it worked.";
+    }
+
+    /** Only the greeting is read aloud: the long welcome costs the free text-to-speech quota on every opening. */
+    private String welcomeSpoken() {
+        String w = welcome();
+        int dot = w.indexOf(". ");
+        int second = dot < 0 ? -1 : w.indexOf(". ", dot + 2);
+        return second < 0 ? w : w.substring(0, second + 1);
     }
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -113,7 +121,7 @@ public class ChatActivity extends Activity {
         boolean listenNow = getIntent() != null && getIntent().getBooleanExtra("listen", false);
         if (!apiKey().isEmpty()) {
             welcomeSpoken = true;
-            if (!listenNow) say(welcome(), "welcome");
+            if (!listenNow) say(welcomeSpoken(), "welcome");
         }
         if (listenNow) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::toggleMic, 600);
     }
@@ -170,7 +178,7 @@ public class ChatActivity extends Activity {
             });
             if (!welcomeSpoken) {
                 welcomeSpoken = true;
-                say(welcome(), "welcome");
+                say(welcomeSpoken(), "welcome");
             }
         });
     }
@@ -799,14 +807,20 @@ public class ChatActivity extends Activity {
                 "Search the web and answer briefly, naming the source site for every rating or fact: " + query));
         JSONObject reply;
         try {
-            reply = post(baseUrl(), apiKey(), new JSONObject().put("model", "groq/compound-mini").put("messages", ask));
+            try {
+                reply = post(baseUrl(), apiKey(), new JSONObject().put("model", "groq/compound-mini").put("messages", ask));
+            } catch (ApiError e) {
+                if (e.code == 429 || e.code == 401) throw e;
+                // That model is not available to this key: use the chat model's own search tool.
+                reply = post(baseUrl(), apiKey(), new JSONObject().put("model", model()).put("messages", ask)
+                        .put("reasoning_effort", "low")
+                        .put("tools", new JSONArray().put(new JSONObject().put("type", "browser_search")))
+                        .put("tool_choice", "required"));
+            }
         } catch (ApiError e) {
-            if (e.code == 429 || e.code == 401) throw e;
-            // That model is not available to this key: use the chat model's own search tool.
-            reply = post(baseUrl(), apiKey(), new JSONObject().put("model", model()).put("messages", ask)
-                    .put("reasoning_effort", "low")
-                    .put("tools", new JSONArray().put(new JSONObject().put("type", "browser_search")))
-                    .put("tool_choice", "required"));
+            // Search has its own, smaller free quota. Out of it, the assistant still answers, but says it did not check.
+            if (e.code != 429) throw e;
+            return "Web search is unavailable for a minute (quota). Answer from your own knowledge, say clearly that you could not check online, and tell the user to confirm the age rating themselves.";
         }
         String text = reply.getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").optString("content", "").trim();
@@ -818,10 +832,22 @@ public class ChatActivity extends Activity {
     /** An error from the API, already worded for the family (no codes or English text). */
     private static final class ApiError extends Exception {
         final int code;
+        /** Seconds the API asked us to wait, or 0 when unknown or when the daily limit is used up. */
+        final int waitSeconds;
 
         ApiError(int code, String body) {
             super(describe(code, body));
             this.code = code;
+            int w = 0;
+            if (code == 429 && !body.contains("per day")) {
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile("try again in (?:([0-9]+)m(?!s))?(?:([0-9.]+)s)?").matcher(body);
+                if (m.find() && (m.group(1) != null || m.group(2) != null)) {
+                    w = (m.group(1) == null ? 0 : Integer.parseInt(m.group(1)) * 60)
+                            + (m.group(2) == null ? 0 : (int) Math.ceil(Double.parseDouble(m.group(2))));
+                }
+            }
+            this.waitSeconds = w;
         }
 
         private static String describe(int code, String body) {
@@ -847,7 +873,18 @@ public class ChatActivity extends Activity {
         return "\u062A\u0639\u0630\u0631 \u0627\u0644\u0627\u062A\u0635\u0627\u0644. \u062A\u0623\u0643\u062F \u0645\u0646 \u0627\u0644\u0625\u0646\u062A\u0631\u0646\u062A \u0648\u062D\u0627\u0648\u0644 \u062A\u0627\u0646\u064A.";
     }
 
+    /** One automatic retry when the free quota only asks for a short wait, so a busy second is not shown as an error. */
     private JSONObject post(String base, String key, JSONObject body) throws Exception {
+        try {
+            return postOnce(base, key, body);
+        } catch (ApiError e) {
+            if (e.code != 429 || e.waitSeconds < 1 || e.waitSeconds > 20) throw e;
+            Thread.sleep((e.waitSeconds + 1) * 1000L);
+            return postOnce(base, key, body);
+        }
+    }
+
+    private JSONObject postOnce(String base, String key, JSONObject body) throws Exception {
         String root = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
         HttpURLConnection c = (HttpURLConnection) new URL(root + "/chat/completions").openConnection();
         c.setConnectTimeout(15000);
