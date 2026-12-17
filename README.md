@@ -1,4 +1,4 @@
-# سكينة TV · Sakina TV
+﻿# سكينة TV · Sakina TV
 
 شاشة رئيسية عربية إسلامية لأجهزة Android TV / Google TV، من غير زحمة البرامج اللي مش محتاجها.
 
@@ -78,6 +78,7 @@ powershell -ExecutionPolicy Bypass -File .\uninstall.ps1 -TvHost 192.168.1.50
 
 ## الفضل والرخصة
 
-مبني على [cleanyourtv](https://github.com/Gathin23/cleanyourtv) لـ Gathin، برخصة MIT (شوف [LICENSE](LICENSE)).
+مبني على [cleanyourtv](https://github.com/Gathin23/cleanyourtv) لـ Gathin، برخصة MIT (شوف [LICENSE](LICENSE) و[NOTICE.md](NOTICE.md) لإشعارات الخطوط والأيقونات والصوت).
 خطوط Aref Ruqaa و Outfit برخصة SIL OFL، والأيقونات الموسمية من Fluent Emoji (MIT).
 صوت التكبير مقصوص ومحسّن من [Beautiful adhan](https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg) لـ Adam-synagda على Wikimedia Commons، برخصة CC0.
+
