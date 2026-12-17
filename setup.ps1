@@ -116,6 +116,27 @@ function New-SetupForm {
     }.GetNewClosure())
     $f.AcceptButton = $ok
     $f.Controls.Add($ok)
+
+    # Always visible: going back to the stock TV home is one click, so nobody has to fear trying Sakina.
+    $undo = New-Object Windows.Forms.Button
+    $undo.Text = '↩ استرجاع الوضع الأصلي'
+    $undo.FlatStyle = 'Flat'
+    $undo.BackColor = $card
+    $undo.ForeColor = $gold
+    $undo.Font = New-Object Drawing.Font('Segoe UI', [single]10, [Drawing.FontStyle]::Bold)
+    $undo.SetBounds(400, 14, 220, 36)
+    $undo.Add_Click({
+        if ($ipBox.Text.Trim() -notmatch '^[0-9]{1,3}(\.[0-9]{1,3}){3}(:[0-9]+)?$') {
+            [void][Windows.Forms.MessageBox]::Show('اكتب عنوان IP التلفزيون الأول (في الخانة تحت)، وبعدين دوس استرجاع.', 'سكينة TV')
+            $ipBox.Focus(); return
+        }
+        $ask = 'هيرجّع التلفزيون زي ما كان: الشاشة الأصلية، والتطبيقات اللي اتخفت، ويشيل سكينة. تقدر تسطّبها تاني في أي وقت. نكمّل؟'
+        if ([Windows.Forms.MessageBox]::Show($ask, 'سكينة TV', 'YesNo') -ne 'Yes') { return }
+        $log = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'uninstall.ps1') -TvHost $ipBox.Text.Trim() 2>&1 | Out-String
+        if ($LASTEXITCODE -eq 0) { [void][Windows.Forms.MessageBox]::Show('تمام، التلفزيون رجع زي ما كان.', 'سكينة TV') }
+        else { [void][Windows.Forms.MessageBox]::Show("ما اتمّش الاسترجاع:`n`n$log", 'سكينة TV') }
+    }.GetNewClosure())
+    $f.Controls.Add($undo)
     [void](Add-Text 'بعد الضغط: لو التلفزيون سأل Allow debugging علّم على Always allow ووافق. التسطيب بياخد كام دقيقة.' ($y + 80) 24 $muted 9 'Regular')
     return @{ Form = $f; Boxes = $boxes }
 }

@@ -1,4 +1,4 @@
-# Maintainer script: packs dist\sakina-tv.zip, the download that needs nothing installed on the user's computer.
+﻿# Maintainer script: packs dist\sakina-tv.zip, the download that needs nothing installed on the user's computer.
 # Needs sakina-tv.apk next to this script, a Python with pip, and internet access.
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 
 Push-Location $root
 try {
-    $files = git ls-files setup.cmd setup.ps1 uninstall.ps1 README.md LICENSE tools/tv.py tools/b64push.py tools/recovery.py tools/disable.ps1 tools/restore.ps1 tools/requirements.txt launcher/build-and-install.ps1 launcher/app/build.gradle launcher/FONT-LICENSE-OFL.txt launcher/ICONS-LICENSE-FLUENT-EMOJI.txt
+    $files = git ls-files setup.cmd setup.ps1 uninstall.ps1 restore.cmd README.md LICENSE tools/tv.py tools/b64push.py tools/recovery.py tools/disable.ps1 tools/restore.ps1 tools/requirements.txt launcher/build-and-install.ps1 launcher/app/build.gradle launcher/FONT-LICENSE-OFL.txt launcher/ICONS-LICENSE-FLUENT-EMOJI.txt
     foreach ($file in $files) {
         $target = Join-Path $stage $file
         New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
@@ -47,3 +47,4 @@ if ($LASTEXITCODE -ne 0) { throw 'pip could not fetch adb-shell.' }
 
 Compress-Archive -Path $stage -DestinationPath (Join-Path $dist 'sakina-tv.zip') -Force
 Get-Item (Join-Path $dist 'sakina-tv.zip') | ForEach-Object { '{0} ({1:N1} MB)' -f $_.FullName, ($_.Length / 1MB) }
+
